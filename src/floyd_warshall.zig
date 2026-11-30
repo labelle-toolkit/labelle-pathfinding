@@ -108,7 +108,7 @@ pub const FloydWarshall = struct {
     }
 
     /// Build the path from u to v and store in the provided unmanaged ArrayList
-    pub fn setPathWithMappingUnmanaged(self: *FloydWarshall, allocator: std.mem.Allocator, path_list: *std.ArrayListUnmanaged(u32), u_node: u32, v_node: u32) !void {
+    pub fn setPathWithMappingUnmanaged(self: *FloydWarshall, allocator: std.mem.Allocator, path_list: *std.ArrayList(u32), u_node: u32, v_node: u32) !void {
         var current = u_node;
         while (current != v_node) {
             try path_list.append(allocator, current);

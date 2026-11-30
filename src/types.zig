@@ -8,7 +8,6 @@ const core = @import("labelle-core");
 /// Position type from labelle-core for consistency across the labelle ecosystem
 pub const Position = core.Position;
 
-
 /// Node identifier type
 pub const NodeId = u32;
 
@@ -39,7 +38,7 @@ pub const LogLevel = enum {
 
     /// Check if this log level allows messages at the given level
     pub fn allows(self: LogLevel, level: LogLevel) bool {
-        return @intFromEnum(self) >= @intFromEnum(level);
+        return @backingInt(self) >= @backingInt(level);
     }
 };
 

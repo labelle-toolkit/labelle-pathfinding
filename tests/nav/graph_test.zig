@@ -249,7 +249,7 @@ fn permutations(comptime n: usize) [factorial(n)][n]usize {
     var out: [factorial(n)][n]usize = undefined;
     var a: [n]usize = undefined;
     for (&a, 0..) |*v, i| v.* = i;
-    var c = [_]usize{0} ** n;
+    var c: [n]usize = @splat(0);
     var count: usize = 0;
     out[count] = a;
     count += 1;

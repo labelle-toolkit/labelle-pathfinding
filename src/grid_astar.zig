@@ -179,7 +179,7 @@ pub const GridAStar = struct {
 
 test "weighted route avoids expensive cells and diagonal support controls connectivity" {
     const a = std.testing.allocator;
-    var tiles = [_]Tile{.{}} ** 6;
+    var tiles: [6]Tile = @splat(.{});
     var grid: GridAStar = .{ .cols = 3, .rows = 2, .tiles = &tiles };
     var scratch: [6]u32 = undefined;
     tiles[1].cost = 100;
@@ -197,7 +197,7 @@ test "weighted route avoids expensive cells and diagonal support controls connec
 
 test "standalone search sees cost and topology edits without relabeling" {
     const a = std.testing.allocator;
-    var tiles = [_]Tile{.{ .cost = 100 }} ** 6;
+    var tiles: [6]Tile = @splat(.{ .cost = 100 });
     var grid: GridAStar = .{ .cols = 3, .rows = 2, .tiles = &tiles };
     var scratch: [6]u32 = undefined;
     tiles[2].blocked = true;

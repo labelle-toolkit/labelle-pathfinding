@@ -14,7 +14,7 @@ const test_config = Config{
 /// Mock game context for testing
 const MockCtx = struct {
     positions: std.AutoHashMap(u64, Position),
-    move_calls: std.ArrayListUnmanaged(MoveCall) = .empty,
+    move_calls: std.ArrayList(MoveCall) = .empty,
     allocator: std.mem.Allocator,
 
     const MoveCall = struct {

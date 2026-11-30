@@ -23,8 +23,8 @@ const test_config = Config{
 const CallbackCtx = struct {
     positions: std.AutoHashMap(u64, Position),
     allocator: std.mem.Allocator,
-    arrived: std.ArrayListUnmanaged(Settle) = .empty,
-    invalidated: std.ArrayListUnmanaged(Settle) = .empty,
+    arrived: std.ArrayList(Settle) = .empty,
+    invalidated: std.ArrayList(Settle) = .empty,
 
     const Settle = struct { entity: u64, goal_node: u32 };
 
