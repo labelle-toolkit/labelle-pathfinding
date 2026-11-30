@@ -28,18 +28,18 @@ pub const Edge = struct {
     cost: f32,
 };
 
-const EdgeList = std.ArrayListUnmanaged(Edge);
+const EdgeList = std.ArrayList(Edge);
 
 pub const Graph = struct {
     allocator: Allocator,
     /// Node positions indexed by NodeId.
-    positions: std.ArrayListUnmanaged(Position) = .empty,
+    positions: std.ArrayList(Position) = .empty,
     /// Whether each node is a stair node.
-    is_stair: std.ArrayListUnmanaged(bool) = .empty,
+    is_stair: std.ArrayList(bool) = .empty,
     /// Whether each node has been removed (tombstone).
-    removed: std.ArrayListUnmanaged(bool) = .empty,
+    removed: std.ArrayList(bool) = .empty,
     /// Adjacency list: edges[node_id] = list of { neighbor_id, cost }.
-    edges: std.ArrayListUnmanaged(EdgeList) = .empty,
+    edges: std.ArrayList(EdgeList) = .empty,
     /// Config loaded from pathfinder.zon.
     config: Config,
     /// Dirty flag — set on any mutation, cleared after Floyd-Warshall rebuild.

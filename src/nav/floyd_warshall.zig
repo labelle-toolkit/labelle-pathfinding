@@ -18,7 +18,7 @@ const U32_INF: u32 = std.math.maxInt(u32);
 const FWOptimized = zig_utils.FloydWarshallOptimized(.{
     // The synchronous zig-utils implementation cannot reserve workers from
     // the browser's shared pthread pool. Use SIMD on threaded web too.
-    .parallel = !builtin.single_threaded and builtin.os.tag != .emscripten,
+    .parallel = !builtin.single_threaded and builtin.target.os.tag != .emscripten,
     .simd = true,
 });
 
@@ -93,7 +93,7 @@ pub const FloydWarshall = struct {
         // so setPathWithMappingUnmanaged returns a bogus path for unreachable nodes.
         if (!self.inner.hasPathWithMapping(start, goal)) return null;
 
-        var path_list: std.ArrayListUnmanaged(NodeId) = .empty;
+        var path_list: std.ArrayList(NodeId) = .empty;
         errdefer path_list.deinit(allocator);
 
         self.inner.setPathWithMappingUnmanaged(allocator, &path_list, start, goal) catch |err| switch (err) {

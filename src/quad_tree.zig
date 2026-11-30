@@ -64,7 +64,7 @@ pub fn QuadTree(comptime T: type) type {
     return struct {
         const Self = @This();
 
-        nodes: std.ArrayListUnmanaged(Node),
+        nodes: std.ArrayList(Node),
         capacity: u32 = 4,
         gutter: f32 = 120.0,
 
@@ -185,11 +185,11 @@ pub fn QuadTree(comptime T: type) type {
         }
 
         /// Query all points within a rectangle, storing results in buffer
-        pub fn queryRect(self: *Self, range: Rectangle, buffer: *std.ArrayListUnmanaged(Point)) !void {
+        pub fn queryRect(self: *Self, range: Rectangle, buffer: *std.ArrayList(Point)) !void {
             try self.queryRectAt(range, buffer, 0);
         }
 
-        fn queryRectAt(self: *Self, range: Rectangle, buffer: *std.ArrayListUnmanaged(Point), position: u32) !void {
+        fn queryRectAt(self: *Self, range: Rectangle, buffer: *std.ArrayList(Point), position: u32) !void {
             if (!self.nodes.items[position].boundary.intersects(range)) {
                 return;
             }
@@ -210,7 +210,7 @@ pub fn QuadTree(comptime T: type) type {
         }
 
         /// Query all points within a radius of a center point
-        pub fn queryRadius(self: *Self, cx: f32, cy: f32, radius: f32, buffer: *std.ArrayListUnmanaged(Point)) !void {
+        pub fn queryRadius(self: *Self, cx: f32, cy: f32, radius: f32, buffer: *std.ArrayList(Point)) !void {
             // First query the bounding rectangle
             const range = Rectangle{
                 .x = cx - radius,
@@ -221,7 +221,7 @@ pub fn QuadTree(comptime T: type) type {
             try self.queryRadiusAt(range, cx, cy, radius * radius, buffer, 0);
         }
 
-        fn queryRadiusAt(self: *Self, range: Rectangle, cx: f32, cy: f32, radius_sq: f32, buffer: *std.ArrayListUnmanaged(Point), position: u32) !void {
+        fn queryRadiusAt(self: *Self, range: Rectangle, cx: f32, cy: f32, radius_sq: f32, buffer: *std.ArrayList(Point), position: u32) !void {
             if (!self.nodes.items[position].boundary.intersects(range)) {
                 return;
             }

@@ -218,11 +218,11 @@ pub fn PathfinderWith(
             if (self.active.count() == 0) return;
 
             // Collect entities that have arrived (can't remove during iteration)
-            var arrived_list: std.ArrayListUnmanaged(GameId) = .empty;
+            var arrived_list: std.ArrayList(GameId) = .empty;
             defer arrived_list.deinit(self.allocator);
 
             // Collect entities whose position is gone (destroyed mid-navigation)
-            var stale_list: std.ArrayListUnmanaged(GameId) = .empty;
+            var stale_list: std.ArrayList(GameId) = .empty;
             defer stale_list.deinit(self.allocator);
 
             for (self.active.keys(), self.active.values()) |entity, *entry| {
@@ -361,7 +361,7 @@ pub fn PathfinderWith(
             const fw = self.fw orelse return;
 
             // Re-validate active paths against the rebuilt graph
-            var invalidated_list: std.ArrayListUnmanaged(GameId) = .empty;
+            var invalidated_list: std.ArrayList(GameId) = .empty;
             defer invalidated_list.deinit(self.allocator);
 
             for (self.active.keys(), self.active.values()) |entity, *entry| {

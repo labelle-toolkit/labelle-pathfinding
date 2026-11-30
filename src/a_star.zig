@@ -32,8 +32,8 @@ pub const AStar = struct {
         to: u32,
         weight: u64,
     };
-    const EdgeList = std.ArrayListUnmanaged(Edge);
-    const AdjacencyList = std.ArrayListUnmanaged(EdgeList);
+    const EdgeList = std.ArrayList(Edge);
+    const AdjacencyList = std.ArrayList(EdgeList);
 
     /// Priority queue node for A* open set
     const PQNode = struct {

@@ -62,7 +62,7 @@ const GameId = u64;
 const Pf = engine_mod.PathfinderWith(GameId, struct {});
 
 /// Initial capacity for the pending-navigation ring. NOT a hard cap —
-/// the ring is a growable `ArrayListUnmanaged`, so a 1000-worker colony
+/// the ring is a growable `ArrayList`, so a 1000-worker colony
 /// with hundreds of simultaneous in-flight navigations grows past this
 /// rather than deferring (the old fixed `[32]` array silently throttled
 /// navigation to 32 concurrent paths, the rest bouncing on a "ring full"
@@ -232,13 +232,13 @@ pub const State = struct {
     /// — at 1000 workers hundreds can be in-flight at once. `addPending`
     /// appends, `removePending` / `processArrivals` swap-remove by index,
     /// `pendingEntities()` borrows `.items`.
-    pending_entities: std.ArrayListUnmanaged(u64) = .empty,
+    pending_entities: std.ArrayList(u64) = .empty,
     /// Persistent scratch for `pruneNearestNodeCache`'s two-pass
     /// dead-key collect. Cleared (not freed) each tick so the
     /// per-tick prune sweep is zero-alloc in steady state. Holds the
     /// `nearest_node_cache` keys whose entity no longer exists before
     /// they're removed from the map. See `pruneNearestNodeCache`.
-    cache_prune_scratch: std.ArrayListUnmanaged(u64) = .empty,
+    cache_prune_scratch: std.ArrayList(u64) = .empty,
     /// False until the first successful buildGraph. Stays false across
     /// the initial scene (e.g. `loading`) where no MovementNode
     /// entities exist; `advance` lazily builds once nodes appear.
@@ -283,7 +283,7 @@ pub const State = struct {
     graph_epoch: u64 = 0,
 
     pub fn init(allocator: std.mem.Allocator) State {
-        var pending: std.ArrayListUnmanaged(u64) = .empty;
+        var pending: std.ArrayList(u64) = .empty;
         // Best-effort preallocation — a failure here just means the first
         // few appends grow it lazily, never a correctness issue.
         pending.ensureTotalCapacity(allocator, PENDING_INITIAL_CAPACITY) catch {};
@@ -529,7 +529,7 @@ pub const Controller = struct {
         game: anytype,
         entity: anytype,
         target: Position,
-        src: std.builtin.SourceLocation,
+        src: std.lang.SourceLocation,
     ) Result {
         _ = src;
         if (findState(game)) |st| {
@@ -1123,7 +1123,7 @@ pub const Controller = struct {
             game.drawGizmoRectCategory(category, p.x - size / 2, p.y - size / 2, size, size, color);
             if (!tile.blocked) {
                 var buf: [40]u8 = undefined;
-                const label = std.fmt.bufPrint(&buf, "{d}:{d}", .{ tile.region, tile.cost }) catch unreachable;
+                const label = std.mem.print(&buf, "{d}:{d}", .{ tile.region, tile.cost }) catch unreachable;
                 game.drawGizmoTextCategory(category, p.x, p.y, label, color);
             }
         }
@@ -1510,7 +1510,7 @@ pub const Controller = struct {
     /// Intended for the room-deconstruction drain pass (#320), which
     /// needs to enumerate every in-flight `MovementPath` to count
     /// references to a `Retiring` `NodeId`. The slice is borrowed from a
-    /// growable `ArrayListUnmanaged`, so it is invalidated by ANY call
+    /// growable `ArrayList`, so it is invalidated by ANY call
     /// that mutates the ring: `advance` (drains arrivals), `cancel`
     /// (swap-removes), or `navigate` (appends — which may reallocate the
     /// backing buffer and move it). Consume it within the same tick,
@@ -1824,7 +1824,7 @@ pub const Controller = struct {
         // Settles are collected and processed after the iteration —
         // `settleArrival` mutates components and `fetchSwapRemove`
         // reorders the map, neither safe mid-iteration.
-        var settled: std.ArrayListUnmanaged(u64) = .empty;
+        var settled: std.ArrayList(u64) = .empty;
         defer settled.deinit(st.allocator);
 
         for (st.direct_moves.keys(), st.direct_moves.values()) |entity_id, dm| {
@@ -1862,7 +1862,7 @@ pub const Controller = struct {
         const Entity = @TypeOf(game.*).EntityType;
         const ecs = &game.active_world.ecs_backend;
 
-        var orphans: std.ArrayListUnmanaged(u64) = .empty;
+        var orphans: std.ArrayList(u64) = .empty;
         defer orphans.deinit(st.allocator);
         {
             var view = ecs.view(.{Navigating}, .{});
@@ -2035,7 +2035,7 @@ pub const Controller = struct {
         const Entity = @TypeOf(game.*).EntityType;
         const ecs = &game.active_world.ecs_backend;
 
-        var holders: std.ArrayListUnmanaged(u64) = .empty;
+        var holders: std.ArrayList(u64) = .empty;
         defer holders.deinit(st.allocator);
         var collected_all = true;
         {
@@ -2517,25 +2517,25 @@ inline fn emitGameEvent(game: anytype, comptime tag: []const u8, payload: anytyp
     // iterates the *target* variant's fields, so a typo'd payload field
     // (`.node_idd = …`) would otherwise be silently dropped — and a
     // defaulted target field would mask the loss entirely.
-    inline for (comptime std.meta.fields(@TypeOf(payload))) |pf| {
-        if (comptime !@hasField(Payload_t, pf.name)) {
-            @compileError("emitGameEvent: unknown payload field '" ++ pf.name ++ "' for variant '" ++ tag ++ "'");
+    inline for (comptime @typeInfo(@TypeOf(payload)).@"struct".field_names) |pf_name| {
+        if (comptime !@hasField(Payload_t, pf_name)) {
+            @compileError("emitGameEvent: unknown payload field '" ++ pf_name ++ "' for variant '" ++ tag ++ "'");
         }
     }
-    const fields = comptime std.meta.fields(Payload_t);
-    inline for (fields) |f| {
-        if (comptime @hasField(@TypeOf(payload), f.name)) {
-            const src_val = @field(payload, f.name);
+    const info = comptime @typeInfo(Payload_t).@"struct";
+    inline for (info.field_names, info.field_types, info.field_attrs) |f_name, FieldT, f_attrs| {
+        if (comptime @hasField(@TypeOf(payload), f_name)) {
+            const src_val = @field(payload, f_name);
             const SrcT = @TypeOf(src_val);
-            if (comptime @typeInfo(f.type) == .int and @typeInfo(SrcT) == .int) {
-                @field(typed, f.name) = @intCast(src_val);
+            if (comptime @typeInfo(FieldT) == .int and @typeInfo(SrcT) == .int) {
+                @field(typed, f_name) = @intCast(src_val);
             } else {
-                @field(typed, f.name) = src_val;
+                @field(typed, f_name) = src_val;
             }
-        } else if (comptime f.default_value_ptr != null) {
-            @field(typed, f.name) = @as(*const f.type, @ptrCast(@alignCast(f.default_value_ptr.?))).*;
+        } else if (comptime f_attrs.defaultValue(FieldT)) |default| {
+            @field(typed, f_name) = default;
         } else {
-            @compileError("emitGameEvent: missing field '" ++ f.name ++ "' for variant '" ++ tag ++ "'");
+            @compileError("emitGameEvent: missing field '" ++ f_name ++ "' for variant '" ++ tag ++ "'");
         }
     }
     game.emit(@unionInit(GameEvents, tag, typed));

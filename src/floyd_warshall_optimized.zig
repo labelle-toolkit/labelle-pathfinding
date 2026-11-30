@@ -164,7 +164,7 @@ pub fn FloydWarshallOptimized(comptime config: Config) type {
 
         /// Build the path from u to v and store in the provided unmanaged ArrayList
         /// Returns error.NoPathFound if no path exists between the nodes
-        pub fn setPathWithMappingUnmanaged(self: *const Self, allocator: std.mem.Allocator, path_list: *std.ArrayListUnmanaged(u32), u_node: u32, v_node: u32) PathError!void {
+        pub fn setPathWithMappingUnmanaged(self: *const Self, allocator: std.mem.Allocator, path_list: *std.ArrayList(u32), u_node: u32, v_node: u32) PathError!void {
             var current = u_node;
             while (current != v_node) {
                 try path_list.append(allocator, current);
@@ -229,7 +229,7 @@ pub fn FloydWarshallOptimized(comptime config: Config) type {
             // budget there; CPU discovery also uses unsupported sysctlbyname
             // in Zig 0.16's Emscripten libc implementation. Keep web on SIMD
             // until pathfinding can use an asynchronous, budgeted job API.
-            if (config.parallel and !builtin.single_threaded and builtin.os.tag != .emscripten and self.size > 64) {
+            if (config.parallel and !builtin.single_threaded and builtin.target.os.tag != .emscripten and self.size > 64) {
                 self.generateParallel();
             } else if (config.simd) {
                 self.generateSimd();
@@ -602,7 +602,7 @@ test "FloydWarshallOptimized path reconstruction" {
 
     fw.generate();
 
-    var path = std.ArrayListUnmanaged(u32).empty;
+    var path = std.ArrayList(u32).empty;
     defer path.deinit(allocator);
 
     try fw.setPathWithMappingUnmanaged(allocator, &path, 10, 40);

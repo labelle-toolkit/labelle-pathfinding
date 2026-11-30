@@ -3,20 +3,20 @@
     // v3.0.0 — repurposed: the ECS navigation Controller (promoted from
     // flying-platform) is now the headline API; the standalone algorithm core
     // moves under `.algo`; the old position-owning engine is dropped.
-    .version = "4.2.3",
+    .version = "5.0.0",
     .fingerprint = 0x15f62ccc39d14685,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .zig_utils = .{
-            .url = "git+https://github.com/labelle-toolkit/zig-utils.git?ref=v0.7.3#f4e104bbb673e4507d159cbadbede44e52cd0ec5",
-            .hash = "zig_utils-0.7.3-dUo89yXUAQCzJKSJ4bvzP7jwoTv5ndBCM9PHUM0NkUD5",
+            .url = "git+https://github.com/labelle-toolkit/zig-utils.git?ref=v0.8.0#6b6cd7403b79e3fa59bb1cdc8e8ff3fd69c7e1f2",
+            .hash = "zig_utils-0.8.0-dUo895PTAQCX1aUDCy55HnfhYUAYMm86NQkwGi9hExtL",
         },
         .labelle_core = .{
             .path = "../labelle-core",
         },
         .zspec = .{
-            .url = "https://github.com/apotema/zspec/archive/v0.9.2.tar.gz",
-            .hash = "zspec-0.9.1-jaKLbXgMBACFwbNjflhbMyP113leoYjboxn-1UOP-FGw",
+            .url = "https://github.com/apotema/zspec/archive/v0.10.0.tar.gz",
+            .hash = "zspec-0.10.0-jaKLbbQlBABK3_qQJn5tDMF0wbJmepYdXFQug35tOur4",
         },
     },
     .paths = .{
