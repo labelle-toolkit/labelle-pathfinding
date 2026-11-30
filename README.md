@@ -16,7 +16,9 @@ Two layers, one package — each usable without the other:
 
 ## Requirements
 
-- Zig 0.17.1+
+- Zig 0.17.1+ (Zig 0.16 is no longer supported; the last 0.16 release is v4.2.3, kept on the `zig-0.16` branch)
+- labelle-core >= 3.0.0
+- labelle-engine >= 5.0.0 (for the Navigation Controller; the algorithm core needs no engine)
 
 ## Installation
 
@@ -26,14 +28,14 @@ depend on it):
 
 ```zig
 .plugins = .{
-    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "4.2.3" },
+    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "5.0.0" },
 },
 ```
 
 **Standalone** (algorithm core / pure engine):
 
 ```bash
-zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v4.2.3.tar.gz
+zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v5.0.0.tar.gz
 ```
 
 ## Usage — Navigation Controller (labelle-engine games)
@@ -101,8 +103,8 @@ An agent whose current cell becomes blocked can step into a free edge
 neighbor and continue its route. If no free edge neighbor leads to the
 destination, the controller reports that there is no route.
 
-Automatic footprint updates require [labelle-engine v4.1.4](https://github.com/labelle-toolkit/labelle-engine/releases/tag/v4.1.4)
-or another engine version containing [#937](https://github.com/labelle-toolkit/labelle-engine/pull/937).
+Automatic footprint updates require [labelle-engine v5.0.0](https://github.com/labelle-toolkit/labelle-engine/releases/tag/v5.0.0) or newer
+(the first engine release for Zig 0.17; the hook itself arrived in v4.1.4 with [#937](https://github.com/labelle-toolkit/labelle-engine/pull/937)).
 Add this receiver as `hooks/grid_navigation.zig` in an assembled game:
 
 ```zig

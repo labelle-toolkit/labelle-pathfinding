@@ -14,7 +14,8 @@ with the v3 repurpose.
 
 ## Requirements
 
-Zig 0.17.1+ (`minimum_zig_version` in build.zig.zon).
+Zig 0.17.1+ (`minimum_zig_version` in build.zig.zon), labelle-core >= 3.0.0,
+labelle-engine >= 5.0.0. Zig 0.16 stays on the `zig-0.16` branch (last release v4.2.3).
 
 ## Architecture (v4)
 
