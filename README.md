@@ -16,7 +16,7 @@ Two layers, one package — each usable without the other:
 
 ## Requirements
 
-- Zig 0.16.0+
+- Zig 0.17.1+
 
 ## Installation
 

@@ -14,7 +14,7 @@ with the v3 repurpose.
 
 ## Requirements
 
-Zig 0.16.0+ (`minimum_zig_version` in build.zig.zon).
+Zig 0.17.1+ (`minimum_zig_version` in build.zig.zon).
 
 ## Architecture (v4)
 
