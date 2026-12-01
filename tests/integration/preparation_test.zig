@@ -699,6 +699,15 @@ test "worker batch joins all results and retains publication cancellation and st
     try setup(&game);
     defer C.deinit(&game);
     C.setPreparationWorker(&game, true);
+    // The engine spawns its worker on the first batch and dispatches to it
+    // only once the worker has signalled ready; until then batches run
+    // serially. Warm it up and wait (bounded) before asserting the worker ran.
+    _ = try C.prepareEndpointDomains(&game, .{Participant}, 3);
+    C.cancelEndpointBatch(&game);
+    if (!@import("builtin").single_threaded) {
+        var spins: usize = 0;
+        while (!game.active_world.snapshot_executor.ready.load(.acquire) and spins < 1_000_000) : (spins += 1) std.Thread.yield() catch {};
+    }
     const computed = try C.prepareEndpointDomains(&game, .{Participant}, 3);
     if (!@import("builtin").single_threaded) try testing.expect(computed.worker_executed);
     try testing.expectEqual(null, C.preparedDistance(&game, a, n));

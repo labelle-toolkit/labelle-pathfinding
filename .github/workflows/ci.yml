@@ -39,7 +39,7 @@ jobs:
         run: |
           git init ../labelle-engine
           git -C ../labelle-engine remote add origin https://github.com/labelle-toolkit/labelle-engine.git
-          git -C ../labelle-engine fetch --depth 1 origin 144b189c233e6bda55178728e71d50642578ee96
+          git -C ../labelle-engine fetch --depth 1 origin 97b146a1c59c57c4088d911671e289ba880a2fae
           git -C ../labelle-engine checkout --detach FETCH_HEAD
 
       - name: Run grid integration tests with the engine
