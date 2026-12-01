@@ -33,13 +33,13 @@ jobs:
 
       # The prepared-endpoint integration needs labelle-engine 5.1.0-rc
       # (world-owned snapshot executor, position revisions, watched graph
-      # mutations). Pin the exact tested commit rather than following an
-      # unreleased branch; the grid integration runs against the same engine.
-      - name: Checkout labelle-engine 5.1.0-rc
+      # mutations). Pin the released prerelease tag; the grid integration
+      # runs against the same engine.
+      - name: Checkout labelle-engine v5.1.0-rc.1
         run: |
           git init ../labelle-engine
           git -C ../labelle-engine remote add origin https://github.com/labelle-toolkit/labelle-engine.git
-          git -C ../labelle-engine fetch --depth 1 origin 97b146a1c59c57c4088d911671e289ba880a2fae
+          git -C ../labelle-engine fetch --depth 1 origin refs/tags/v5.1.0-rc.1
           git -C ../labelle-engine checkout --detach FETCH_HEAD
 
       - name: Run grid integration tests with the engine

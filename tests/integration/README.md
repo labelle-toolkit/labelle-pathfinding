@@ -10,7 +10,7 @@ Required sibling layout:
 
 ```
 labelle-core/
-labelle-engine/       # release/5.1.0-rc (5.1.0-rc.1), 97b146a1c59c57c4088d911671e289ba880a2fae
+labelle-engine/       # v5.1.0-rc.1 (97b146a1c59c57c4088d911671e289ba880a2fae)
 labelle-pathfinding/
 ```
 
