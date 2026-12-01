@@ -124,10 +124,15 @@ fairness. `cancelEndpointBatch` discards an unfinished batch without consuming t
 turn. A second prepare before publish/cancel returns `PreparationInProgress`;
 repeated publication is a no-op. World/controller teardown frees outstanding data.
 
-This is synchronous serial execution. The compute phase reads the current graph
-on the main thread; it does not own the immutable graph copy required for worker
-threads. These APIs must not be moved onto background threads. Call prepare and
-publish in the same logical frame; no scheduler callback should run between them.
+The prepare and publish calls run on the simulation thread; call them in the same
+logical frame, with no scheduler callback between them. Serial execution is the
+default. With `setPreparationWorker(game, true)`, prepare hands the nearest-node
+search to the world's snapshot executor: the job reads only the search-node array
+and endpoint snapshots captured on the main thread before the call (no ECS or graph
+access), a supported host runs one half on its persistent worker and the other on
+the main thread, and every result is joined before prepare returns. Results stay
+unpublished until `publishEndpointBatch`. Hosts without a worker run the whole job
+serially.
 
 Opt-in epoch sweeping invalidates CMNs in place, preserving last-known node data.
 Legacy `targetPosition` does not reuse those stale records or completed off-graph
@@ -142,8 +147,8 @@ no partial batch and does not consume the cursor; revision registrations made
 before an allocation error are harmless and may be reused. Graph-input validation
 and discovery are not bounded by the nearest-search budget.
 
-**Not enabled in the game yet:** no gameplay query is switched, and no entity-level
-prepared distance API is introduced by this phase. Before rollout, finish the raw
+**Not enabled in the game yet:** no gameplay query is switched. (Later phases added
+the entity-level `preparedDistance` / `preparedDistancesFrom` queries.) Before rollout, finish the raw
 mutation and participant audits, generation-qualified graph/query freshness,
 remaining CMN writers/known-node updates, frame-order placement, game query migration
 and normal-retry handling for active jobs/raids. In particular, this phase's graph

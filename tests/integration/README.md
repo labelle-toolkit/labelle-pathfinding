@@ -22,5 +22,5 @@ zig build test --build-file tests/integration/build.zig --summary all
 
 The ordinary `zig build test spec` targets remain required. CI runs both and pins
 the engine 5.1.0-rc commit supplying position revisions. Replace that pin with the
-released tag once engine 5.1.0 ships. This suite validates the controller/engine lifecycle;
+`v5.1.0-rc.1` tag once the engine prerelease is published. This suite validates the controller/engine lifecycle;
 it does not measure WASM performance or replace actual-game acceptance tests.

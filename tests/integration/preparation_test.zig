@@ -826,6 +826,50 @@ test "a direct arrival keeps its current prepared endpoint" {
     try testing.expectEqual(@as(usize, 0), (try domainRun(&game, 8)).nearest_searches);
 }
 
+test "a redundant moveTo keeps a known placement that is not the nearest node" {
+    var game = Game.init(testing.allocator);
+    defer game.deinit();
+    _ = node(&game, 0);
+    const dock = node(&game, 30);
+    const mover = item(&game, 1);
+    try setup(&game);
+    defer C.deinit(&game);
+    try testing.expect(try C.publishKnownEndpoint(&game, mover, dock));
+    _ = C.moveTo(&game, mover, game.getWorldPosition(mover));
+    try testing.expectEqual(@as(u64, @intCast(dock)), game.getComponent(mover, CMN).?.node_entity);
+    try testing.expect(C.endpointPreparationComplete(&game, mover));
+}
+
+test "a staged batch result does not overwrite a newer known placement" {
+    var game = Game.init(testing.allocator);
+    defer game.deinit();
+    _ = node(&game, 0);
+    const dock = node(&game, 50);
+    const it = item(&game, 1);
+    try setup(&game);
+    defer C.deinit(&game);
+    _ = try stage(&game, 8);
+    try testing.expect(try C.publishKnownEndpoint(&game, it, dock));
+    _ = C.publishEndpointBatch(&game);
+    try testing.expectEqual(@as(u64, @intCast(dock)), game.getComponent(it, CMN).?.node_entity);
+}
+
+test "an endpoint published after an explicit rebuild survives the next advance" {
+    var game = Game.init(testing.allocator);
+    defer game.deinit();
+    const n = node(&game, 0);
+    const it = item(&game, 1);
+    try setup(&game);
+    defer C.deinit(&game);
+    _ = try domainRun(&game, 8);
+    C.rebuildGraph(&game);
+    _ = try domainRun(&game, 8);
+    try testing.expect(C.endpointPreparationComplete(&game, it));
+    C.advance(&game, 0);
+    try testing.expect(C.endpointPreparationComplete(&game, it));
+    try testing.expect(C.preparedDistance(&game, it, n) != null);
+}
+
 test "direct movers switch to nearer nodes before leaving the old snap radius" {
     var game = Game.init(testing.allocator);
     defer game.deinit();

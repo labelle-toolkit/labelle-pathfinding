@@ -43,6 +43,10 @@ pub fn PathfinderWith(
         active: std.AutoArrayHashMapUnmanaged(GameId, NavigationEntry),
         ticking: bool = false,
         pending_cancellations: bool = false,
+        /// The table was rebuilt outside `tick` (a query or the prepared
+        /// distance table) while walkers were active: their routes still
+        /// need validation against the new graph before they move.
+        paths_unvalidated: bool = false,
 
         const Self = @This();
 
@@ -211,7 +215,7 @@ pub fn PathfinderWith(
                 }
             }
             // Rebuild if dirty and re-validate active paths
-            if (self.graph.dirty) {
+            if (self.graph.dirty or self.paths_unvalidated) {
                 self.rebuildAndValidate(ctx);
             }
 
@@ -271,7 +275,10 @@ pub fn PathfinderWith(
 
                 // Publish the walker's route endpoint after all movement for
                 // this entity, before arrival callbacks or gameplay matching.
-                if (comptime @hasDecl(@TypeOf(ctx.*), "onPathStep")) ctx.onPathStep(entity, path);
+                // A position hook may have cancelled the route meanwhile.
+                if (comptime @hasDecl(@TypeOf(ctx.*), "onPathStep")) {
+                    if (!entry.cancelled) ctx.onPathStep(entity, path);
+                }
 
                 // Check if arrived at final destination
                 if (!entry.cancelled and path.current_index >= path.len) {
@@ -375,6 +382,7 @@ pub fn PathfinderWith(
             self.fw = FloydWarshall.build(self.allocator, &self.graph) catch null;
             if (self.fw != null) {
                 self.graph.dirty = false;
+                if (self.active.count() > 0) self.paths_unvalidated = true;
             }
         }
 
@@ -382,6 +390,7 @@ pub fn PathfinderWith(
             self.ensureBuilt();
 
             const fw = self.fw orelse return;
+            self.paths_unvalidated = false;
 
             // Re-validate active paths against the rebuilt graph
             var invalidated_list: std.ArrayList(GameId) = .empty;

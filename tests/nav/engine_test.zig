@@ -225,6 +225,38 @@ test "path_invalidated fires when mid-path node is removed" {
     try std.testing.expect(!pf.isNavigating(42));
 }
 
+test "a table prepared between a removal and the tick still validates walkers" {
+    const TestHooks = struct {
+        var invalidated_entity: ?u64 = null;
+        pub fn path_invalidated(payload: anytype) void {
+            invalidated_entity = payload.entity;
+        }
+    };
+    TestHooks.invalidated_entity = null;
+
+    const Pf = PathfinderWith(u64, TestHooks);
+    var pf = Pf.init(std.testing.allocator, test_config);
+    defer pf.deinit();
+
+    _ = try pf.addNode(.{ .x = 100, .y = 100 }, true); // node 0
+    _ = try pf.addNode(.{ .x = 100, .y = 200 }, true); // node 1
+    _ = try pf.addNode(.{ .x = 100, .y = 300 }, true); // node 2
+
+    var ctx = MockCtx.init(std.testing.allocator);
+    defer ctx.deinit();
+    try ctx.positions.put(42, .{ .x = 100, .y = 100 });
+
+    _ = try pf.navigate(42, 0, 2, 100.0);
+    pf.removeNode(1);
+    // A prepared query builds the new table before the walker's tick.
+    try std.testing.expect(pf.prepareDistanceTable());
+    pf.tick(&ctx, 0.016);
+
+    try std.testing.expectEqual(@as(?u64, 42), TestHooks.invalidated_entity);
+    try std.testing.expect(!pf.isNavigating(42));
+    try std.testing.expectEqual(@as(usize, 0), ctx.move_calls.items.len);
+}
+
 test "navigate works after node removal creates tombstone" {
     const Pf = PathfinderWith(u64, NoHooks);
     var pf = Pf.init(std.testing.allocator, test_config);

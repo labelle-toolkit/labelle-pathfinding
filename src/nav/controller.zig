@@ -1407,7 +1407,10 @@ pub const Controller = struct {
             const anchor = st.pf.graph.getPosition(nid);
             if (anchor.y > pos.y + Y_FILTER_EPS) continue;
             const node_distance = @sqrt((pos.x - anchor.x) * (pos.x - anchor.x) + (pos.y - anchor.y) * (pos.y - anchor.y));
-            if (!on_edge and node_distance > MAX_NODE_SNAP_DISTANCE) continue;
+            // On a graph leg the walker must be on its edge: off it, either
+            // anchor can be the wrong part of the graph. Before the first
+            // leg there is no edge yet, so the snap radius decides.
+            if (!on_edge and (idx > 0 or node_distance > MAX_NODE_SNAP_DISTANCE)) continue;
             if (node_distance < best_distance or (node_distance == best_distance and nid < (best orelse std.math.maxInt(NodeId)))) {
                 best = nid;
                 best_distance = node_distance;
@@ -2007,7 +2010,11 @@ pub const Controller = struct {
             const entity: Entity = @intCast(snapshot.entity);
             if (graph_ready) {
                 if (endpointStamp(game, st, entity)) |stamp| {
-                    if (!ecs.hasComponent(entity, MovementNode)) {
+                    // A CMN already current for these inputs was published
+                    // after this batch was staged (a known placement, a
+                    // walker's anchor): it is newer than the staged result.
+                    const newer = if (ecs.getComponent(entity, ClosestMovementNode)) |old| old.current(stamp) else false;
+                    if (!newer and !ecs.hasComponent(entity, MovementNode)) {
                         var cmn = if (ecs.getComponent(entity, ClosestMovementNode)) |old| old.* else ClosestMovementNode{};
                         if (cmn.publish(snapshot.stamp, stamp, snapshot.resolution)) {
                             ecs.addComponent(entity, cmn);
@@ -2244,7 +2251,9 @@ pub const Controller = struct {
         // Second pass, once every node is in: authored links. Adding them
         // after the auto-connect also keeps a later node's in-between
         // pruning from ever seeing them mid-build.
-        linkAuthoredEdges(game, st);
+        // A link dropped for lack of memory leaves the dependency revision
+        // unset, so the next `advance` rebuilds and retries it.
+        if (!linkAuthoredEdges(game, st)) watches_ok = false;
 
         st.nodes_registered = st.node_entities.count() > 0;
         if (watches_ok) st.graph_dependency_revision = game.dependencyRevision();
@@ -2261,7 +2270,11 @@ pub const Controller = struct {
         emitGameEvent(game, "pathfinder__graph_rebuilt", .{ .epoch = st.graph_epoch });
     }
 
-    fn linkAuthoredEdges(game: anytype, st: *State) void {
+    /// False when a link failed for a transient reason (out of memory).
+    /// Links whose target is missing or invalid are authoring errors: they
+    /// are logged and do not count as a failure.
+    fn linkAuthoredEdges(game: anytype, st: *State) bool {
+        var complete = true;
         const ecs = &game.active_world.ecs_backend;
         var view = ecs.view(.{ MovementNode, MovementLink }, .{});
         defer view.deinit();
@@ -2281,8 +2294,10 @@ pub const Controller = struct {
             };
             st.pf.addLink(from, to) catch |err| {
                 log.err("addLink ({d},{d}) -> ({d},{d}) failed: {}", .{ pos.x, pos.y, target.x, target.y, err });
+                if (err == error.OutOfMemory) complete = false;
             };
         }
+        return complete;
     }
 
     fn countMovementNodes(game: anytype) u32 {
@@ -2579,7 +2594,12 @@ pub const Controller = struct {
             var view = ecs.view(.{ClosestMovementNode}, .{});
             defer view.deinit();
             while (view.next()) |entity| {
-                if (ecs.getComponent(entity, ClosestMovementNode)) |cmn| cmn.invalidate(.graph);
+                const cmn = ecs.getComponent(entity, ClosestMovementNode) orelse continue;
+                // A CMN already published against this graph (a domain pass
+                // between an explicit rebuild and this advance) is current.
+                if (cmn.status != .pending and cmn.stamp.world_revision == st.preparation_world and
+                    cmn.stamp.graph_revision == st.graph_epoch) continue;
+                cmn.invalidate(.graph);
             }
             st.last_cmn_epoch = st.graph_epoch;
             return;
@@ -2991,21 +3011,23 @@ fn settleArrival(game: anytype, st: *State, entity_id: u64, goal_node: ?NodeId, 
         var settled = false;
         if (goal_node) |node| {
             if (st.node_entities.get(node)) |node_entity| {
-                if (Controller.publishKnownEndpoint(game, entity, @as(Entity, @intCast(node_entity))) catch false) {
-                    arrival_node = node_entity;
-                    settled = true;
-                }
+                // The event names the goal node like the legacy path does,
+                // whether or not the endpoint could be published.
+                arrival_node = node_entity;
+                settled = Controller.publishKnownEndpoint(game, entity, @as(Entity, @intCast(node_entity))) catch false;
             }
         } else {
             // A direct arrival (or a redundant `moveTo`) stands where the
-            // last movement tick already published it. Keep that endpoint,
-            // refreshing it only if the position moved since, instead of
-            // invalidating a current result.
-            Controller.publishDirectEndpoint(game, st, entity) catch {};
-            if (Controller.endpointStamp(game, st, entity)) |stamp| {
+            // last movement tick already published it. Keep a current
+            // endpoint as it is (a known placement is not replaced by the
+            // nearest node); resolve again only if the position moved.
+            const stamp = Controller.endpointStamp(game, st, entity);
+            const is_current = if (stamp) |s| if (ecs.getComponent(entity, ClosestMovementNode)) |cmn| cmn.current(s) else false else false;
+            if (!is_current) Controller.publishDirectEndpoint(game, st, entity) catch {};
+            if (Controller.endpointStamp(game, st, entity)) |s| {
                 if (ecs.getComponent(entity, ClosestMovementNode)) |cmn| {
-                    settled = cmn.current(stamp);
-                    if (cmn.ready(stamp)) arrival_node = cmn.node_entity;
+                    settled = cmn.current(s);
+                    if (cmn.ready(s)) arrival_node = cmn.node_entity;
                 }
             }
         }
