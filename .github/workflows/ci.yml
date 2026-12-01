@@ -28,8 +28,27 @@ jobs:
       - name: Run zspec tests
         run: zig build spec
 
-      - name: Checkout labelle-engine
-        run: git clone --depth 1 --branch main https://github.com/labelle-toolkit/labelle-engine.git ../labelle-engine
+      - name: Compile controller for wasm32
+        run: zig build wasm-check
+
+      # The prepared-endpoint integration needs labelle-engine 5.1.0-rc
+      # (world-owned snapshot executor, position revisions, watched graph
+      # mutations). Pin the exact tested commit rather than following an
+      # unreleased branch; the grid integration runs against the same engine.
+      - name: Checkout labelle-engine 5.1.0-rc
+        run: |
+          git init ../labelle-engine
+          git -C ../labelle-engine remote add origin https://github.com/labelle-toolkit/labelle-engine.git
+          git -C ../labelle-engine fetch --depth 1 origin ENGINE_COMMIT
+          git -C ../labelle-engine checkout --detach FETCH_HEAD
+
       - name: Run grid integration tests with the engine
         working-directory: tests/engine-grid
         run: zig build test
+
+      - name: Run engine integration tests
+        run: zig build test --build-file tests/integration/build.zig --summary all
+
+      - name: Compile serial and threaded WASM snapshot executor
+        working-directory: ../labelle-engine
+        run: zig build snapshot-worker-check
