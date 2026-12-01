@@ -2988,12 +2988,28 @@ fn settleArrival(game: anytype, st: *State, entity_id: u64, goal_node: ?NodeId, 
     ecs.removeComponent(entity, Navigating);
     if (st.preparation_enabled) {
         var arrival_node: u64 = 0;
+        var settled = false;
         if (goal_node) |node| {
             if (st.node_entities.get(node)) |node_entity| {
-                if (Controller.publishKnownEndpoint(game, entity, @as(Entity, @intCast(node_entity))) catch false) arrival_node = node_entity;
+                if (Controller.publishKnownEndpoint(game, entity, @as(Entity, @intCast(node_entity))) catch false) {
+                    arrival_node = node_entity;
+                    settled = true;
+                }
+            }
+        } else {
+            // A direct arrival (or a redundant `moveTo`) stands where the
+            // last movement tick already published it. Keep that endpoint,
+            // refreshing it only if the position moved since, instead of
+            // invalidating a current result.
+            Controller.publishDirectEndpoint(game, st, entity) catch {};
+            if (Controller.endpointStamp(game, st, entity)) |stamp| {
+                if (ecs.getComponent(entity, ClosestMovementNode)) |cmn| {
+                    settled = cmn.current(stamp);
+                    if (cmn.ready(stamp)) arrival_node = cmn.node_entity;
+                }
             }
         }
-        if (arrival_node == 0) Controller.requestRepath(game, entity);
+        if (!settled) Controller.requestRepath(game, entity);
         emitArrival(game, entity_id, arrival_node, arrivalDestination(st, goal_node, arrival_node, immediate_target, order, game.getWorldPosition(entity)));
         return;
     }

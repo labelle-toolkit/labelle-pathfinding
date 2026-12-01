@@ -804,6 +804,28 @@ test "direct walks retain a validated known anchor and dropping invalidates atta
     try testing.expect(C.preparedDistance(&game, carried, n) != null);
 }
 
+test "a direct arrival keeps its current prepared endpoint" {
+    var game = Game.init(testing.allocator);
+    defer game.deinit();
+    const n = node(&game, 0);
+    const mover = item(&game, 1);
+    try setup(&game);
+    defer C.deinit(&game);
+    _ = try domainRun(&game, 8);
+    _ = C.moveTo(&game, mover, .{ .x = 20, .y = 0 });
+    C.advance(&game, 0.125);
+    C.advance(&game, 0.125);
+    try testing.expect(!C.isNavigating(&game, mover));
+    const cmn = game.getComponent(mover, CMN).?;
+    try testing.expectEqual(@as(u64, @intCast(n)), cmn.node_entity);
+    try testing.expect(C.endpointPreparationComplete(&game, mover));
+    try testing.expect(C.preparedDistance(&game, mover, n) != null);
+    // Already at the target: a redundant order must not invalidate it.
+    _ = C.moveTo(&game, mover, game.getWorldPosition(mover));
+    try testing.expect(C.endpointPreparationComplete(&game, mover));
+    try testing.expectEqual(@as(usize, 0), (try domainRun(&game, 8)).nearest_searches);
+}
+
 test "direct movers switch to nearer nodes before leaving the old snap radius" {
     var game = Game.init(testing.allocator);
     defer game.deinit();
