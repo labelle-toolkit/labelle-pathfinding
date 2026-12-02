@@ -18,9 +18,9 @@ Two layers, one package — each usable without the other:
 
 - Zig 0.17.1+ (Zig 0.16 is no longer supported; the last 0.16 release is v4.2.3, kept on the `zig-0.16` branch)
 - labelle-core >= 3.0.0
-- labelle-engine >= 5.1.0-rc.1 (for the Navigation Controller; the algorithm core needs no engine).
+- labelle-engine >= 5.1.0 (for the Navigation Controller; the algorithm core needs no engine).
   The prepared-endpoint queries use the engine's position revisions, watched graph
-  inputs and world-owned snapshot executor, which first ship in engine 5.1.0-rc.1.
+  inputs and world-owned snapshot executor, which first ship in engine 5.1.0.
 
 ## Installation
 
@@ -30,14 +30,14 @@ depend on it):
 
 ```zig
 .plugins = .{
-    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "5.1.0-rc.1" },
+    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "5.1.0" },
 },
 ```
 
 **Standalone** (algorithm core / pure engine):
 
 ```bash
-zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v5.1.0-rc.1.tar.gz
+zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v5.1.0.tar.gz
 ```
 
 ## Usage — Navigation Controller (labelle-engine games)

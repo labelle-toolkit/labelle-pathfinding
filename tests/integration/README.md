@@ -10,7 +10,7 @@ Required sibling layout:
 
 ```
 labelle-core/
-labelle-engine/       # v5.1.0-rc.1 (97b146a1c59c57c4088d911671e289ba880a2fae)
+labelle-engine/       # v5.1.0
 labelle-pathfinding/
 ```
 
@@ -21,6 +21,5 @@ zig build test --build-file tests/integration/build.zig --summary all
 ```
 
 The ordinary `zig build test spec` targets remain required. CI runs both and pins
-the engine 5.1.0-rc commit supplying position revisions. Replace that pin with the
-`v5.1.0-rc.1` tag once the engine prerelease is published. This suite validates the controller/engine lifecycle;
+the engine's `v5.1.0` tag, the first release with position revisions. This suite validates the controller/engine lifecycle;
 it does not measure WASM performance or replace actual-game acceptance tests.

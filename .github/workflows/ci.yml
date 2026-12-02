@@ -31,15 +31,15 @@ jobs:
       - name: Compile controller for wasm32
         run: zig build wasm-check
 
-      # The prepared-endpoint integration needs labelle-engine 5.1.0-rc
+      # The prepared-endpoint integration needs labelle-engine 5.1.0
       # (world-owned snapshot executor, position revisions, watched graph
-      # mutations). Pin the released prerelease tag; the grid integration
+      # mutations). Pin the release tag; the grid integration
       # runs against the same engine.
-      - name: Checkout labelle-engine v5.1.0-rc.1
+      - name: Checkout labelle-engine v5.1.0
         run: |
           git init ../labelle-engine
           git -C ../labelle-engine remote add origin https://github.com/labelle-toolkit/labelle-engine.git
-          git -C ../labelle-engine fetch --depth 1 origin refs/tags/v5.1.0-rc.1
+          git -C ../labelle-engine fetch --depth 1 origin refs/tags/v5.1.0
           git -C ../labelle-engine checkout --detach FETCH_HEAD
 
       - name: Run grid integration tests with the engine
