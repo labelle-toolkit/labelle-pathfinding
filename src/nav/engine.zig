@@ -43,6 +43,10 @@ pub fn PathfinderWith(
         active: std.AutoArrayHashMapUnmanaged(GameId, NavigationEntry),
         ticking: bool = false,
         pending_cancellations: bool = false,
+        /// The table was rebuilt outside `tick` (a query or the prepared
+        /// distance table) while walkers were active: their routes still
+        /// need validation against the new graph before they move.
+        paths_unvalidated: bool = false,
 
         const Self = @This();
 
@@ -211,7 +215,7 @@ pub fn PathfinderWith(
                 }
             }
             // Rebuild if dirty and re-validate active paths
-            if (self.graph.dirty) {
+            if (self.graph.dirty or self.paths_unvalidated) {
                 self.rebuildAndValidate(ctx);
             }
 
@@ -269,6 +273,13 @@ pub fn PathfinderWith(
                     break;
                 }
 
+                // Publish the walker's route endpoint after all movement for
+                // this entity, before arrival callbacks or gameplay matching.
+                // A position hook may have cancelled the route meanwhile.
+                if (comptime @hasDecl(@TypeOf(ctx.*), "onPathStep")) {
+                    if (!entry.cancelled) ctx.onPathStep(entity, path);
+                }
+
                 // Check if arrived at final destination
                 if (!entry.cancelled and path.current_index >= path.len) {
                     arrived_list.append(self.allocator, entity) catch |err| {
@@ -319,6 +330,25 @@ pub fn PathfinderWith(
             return fw.getDistance(from, to);
         }
 
+        /// Explicit preparation phase; never called by preparedNodeDistance.
+        /// False means the table could not be built. Legacy APIs retain their
+        /// existing lazy rebuild behavior.
+        pub fn prepareDistanceTable(self: *Self) bool {
+            self.ensureBuilt();
+            return !self.graph.dirty and self.fw != null;
+        }
+
+        /// Read-only table primitive, NOT an entity-readiness query. Controller
+        /// integration must validate generation-qualified endpoint identities
+        /// before passing node IDs. No allocation, repair or lazy table build.
+        pub fn preparedNodeDistance(self: *const Self, from: NodeId, to: NodeId) ?f32 {
+            if (self.graph.dirty or from >= self.graph.totalSlots() or to >= self.graph.totalSlots()) return null;
+            if (self.graph.isRemoved(from) or self.graph.isRemoved(to)) return null;
+            const fw = self.fw orelse return null;
+            const d = fw.getDistance(from, to);
+            return if (std.math.isFinite(d)) d else null;
+        }
+
         /// Check if a path exists between two nodes.
         pub fn isReachable(self: *Self, from: NodeId, to: NodeId) bool {
             return self.distance(from, to) != INF;
@@ -352,6 +382,7 @@ pub fn PathfinderWith(
             self.fw = FloydWarshall.build(self.allocator, &self.graph) catch null;
             if (self.fw != null) {
                 self.graph.dirty = false;
+                if (self.active.count() > 0) self.paths_unvalidated = true;
             }
         }
 
@@ -359,6 +390,7 @@ pub fn PathfinderWith(
             self.ensureBuilt();
 
             const fw = self.fw orelse return;
+            self.paths_unvalidated = false;
 
             // Re-validate active paths against the rebuilt graph
             var invalidated_list: std.ArrayList(GameId) = .empty;
