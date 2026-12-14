@@ -695,3 +695,24 @@ test "nearestNodeWithin picks the closest live node inside the tolerance" {
     g.removeNode(b);
     try std.testing.expectEqual(@as(?u32, a), g.nearestNodeWithin(.{ .x = 102, .y = 1 }, 4));
 }
+
+test "stairs out of each other's reach, added top down, stay unlinked" {
+    var g = Graph.init(std.testing.allocator, test_config);
+    defer g.deinit();
+    var id: [5]u32 = undefined;
+    for (&id, 0..) |*n, i| n.* = try g.addNode(.{ .x = 0, .y = @as(f32, @floatFromInt(5 - i)) * 250 }, true);
+    for (id) |a| for (id) |b| try std.testing.expect(!linked(&g, a, b));
+}
+
+test "a node out of a stair's reach, under its link, leaves that link" {
+    // N is in S's column and above F, but a pixel to the side: just over
+    // `max_vertical_distance` from S, where F is just at it.
+    var g = Graph.init(std.testing.allocator, test_config);
+    defer g.deinit();
+    const f = try g.addNode(.{ .x = 0, .y = 0 }, false);
+    const s = try g.addNode(.{ .x = 0, .y = 200 }, true);
+    try std.testing.expect(linked(&g, s, f));
+    const n = try g.addNode(.{ .x = 1, .y = 0.001 }, false);
+    try std.testing.expect(linked(&g, s, f));
+    try std.testing.expect(!linked(&g, s, n));
+}

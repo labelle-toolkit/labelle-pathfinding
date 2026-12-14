@@ -163,8 +163,12 @@ pub const Graph = struct {
             const other_id: NodeId = @intCast(i);
             if (other_id == new_id or !self.is_stair.items[i] or other_pos.y <= position.y) continue;
             if (!self.inColumn(other_id, position.x)) continue;
+            const cuts = self.hasColumnEdges(other_id, position.x, .below, position.y);
+            // The new node out of this stair's reach and no link of its to
+            // cut: the search below cannot change anything.
+            if (!cuts and distanceBetween(other_pos, position) > max_dist) continue;
             const nearest = self.nearestBelow(other_id) orelse continue;
-            if (nearest.id != new_id and !self.hasColumnEdges(other_id, position.x, .below, position.y)) continue;
+            if (nearest.id != new_id and !cuts) continue;
             if (!self.hasEdge(other_id, nearest.id)) try self.addBidirectionalEdge(other_id, nearest.id, nearest.dist);
         }
 
@@ -177,6 +181,7 @@ pub const Graph = struct {
                 // The new node stands between this node and everything
                 // under the new node: a link across it goes, except a
                 // stair's link to its own nearest node below.
+                if (!self.hasColumnEdges(other_id, position.x, .below, position.y)) continue;
                 const keep: ?NodeId = if (self.is_stair.items[i])
                     if (self.nearestBelow(other_id)) |n| n.id else null
                 else
