@@ -151,6 +151,23 @@ pub const Graph = struct {
             if (is_new_stair) try self.addBidirectionalEdge(new_id, b, below_dist);
         }
 
+        // `axis_tolerance` is not transitive: two stairs a pixel or two
+        // apart in X can both have the new node in their column without
+        // being in each other's, and only one of them is its nearest node
+        // above (#71). Every stair above checks its own column: it links
+        // to its nearest node below when that is the new node, or when the
+        // pass below cuts the link it had. With every node on one exact X
+        // that is the stair above, already linked, or a second stair on its
+        // spot, which also loses its link to the floor otherwise.
+        for (self.positions.items, 0..) |other_pos, i| {
+            const other_id: NodeId = @intCast(i);
+            if (other_id == new_id or !self.is_stair.items[i] or other_pos.y <= position.y) continue;
+            if (!self.inColumn(other_id, position.x)) continue;
+            const nearest = self.nearestBelow(other_id) orelse continue;
+            if (nearest.id != new_id and !self.hasColumnEdges(other_id, position.x, .below, position.y)) continue;
+            if (!self.hasEdge(other_id, nearest.id)) try self.addBidirectionalEdge(other_id, nearest.id, nearest.dist);
+        }
+
         // After the links are added, so an allocation failure above leaves
         // the old ones standing.
         for (self.positions.items, 0..) |other_pos, i| {
@@ -158,12 +175,17 @@ pub const Graph = struct {
             if (other_id == new_id or !self.inColumn(other_id, position.x)) continue;
             if (other_pos.y > position.y) {
                 // The new node stands between this node and everything
-                // under the new node: a link across it goes.
-                self.removeColumnEdges(other_id, position.x, .below, position.y);
+                // under the new node: a link across it goes, except a
+                // stair's link to its own nearest node below.
+                const keep: ?NodeId = if (self.is_stair.items[i])
+                    if (self.nearestBelow(other_id)) |n| n.id else null
+                else
+                    null;
+                self.removeColumnEdges(other_id, position.x, .below, position.y, keep);
             } else if (other_pos.y == position.y and other_pos.x == position.x and is_new_stair and !self.is_stair.items[i]) {
                 // A stair arriving on a plain node's spot takes over the
                 // vertical links that node had.
-                self.removeColumnEdges(other_id, position.x, .off, position.y);
+                self.removeColumnEdges(other_id, position.x, .off, position.y, null);
             }
         }
     }
@@ -173,29 +195,72 @@ pub const Graph = struct {
         return !self.removed.items[node_id] and @abs(self.positions.items[node_id].x - x) <= self.config.axis_tolerance;
     }
 
+    const Side = enum { below, off };
+
+    /// Whether `node_id`'s link to `to` is a vertical link to a node of
+    /// column `x` that is `.below` the height `y`, or `.off` it (above or
+    /// below). Vertical: the two ends share an X themselves. Two nodes on
+    /// either edge of the column's tolerance are a diagonal, an authored
+    /// link (`addLink`) that stays.
+    fn isColumnEdge(self: *const Graph, node_id: NodeId, to: NodeId, x: f32, which: Side, y: f32) bool {
+        const to_y = self.positions.items[to].y;
+        const vertical = @abs(self.positions.items[to].x - self.positions.items[node_id].x) <= self.config.axis_tolerance;
+        return vertical and self.inColumn(to, x) and switch (which) {
+            .below => to_y < y,
+            .off => to_y != y,
+        };
+    }
+
+    /// Whether `removeColumnEdges` with these arguments would drop a link.
+    fn hasColumnEdges(self: *const Graph, node_id: NodeId, x: f32, which: Side, y: f32) bool {
+        for (self.edges.items[node_id].items) |edge| {
+            if (self.isColumnEdge(node_id, edge.to, x, which, y)) return true;
+        }
+        return false;
+    }
+
     /// Drop `node_id`'s vertical links to the nodes of column `x` that are
-    /// `.below` the height `y`, or `.off` it (above or below). Vertical:
-    /// the two ends share an X themselves. Two nodes on either edge of the
-    /// column's tolerance are a diagonal, an authored link (`addLink`)
-    /// that stays.
-    fn removeColumnEdges(self: *Graph, node_id: NodeId, x: f32, which: enum { below, off }, y: f32) void {
-        const from_x = self.positions.items[node_id].x;
+    /// `.below` the height `y`, or `.off` it (see `isColumnEdge`), but
+    /// the one to `keep`.
+    fn removeColumnEdges(self: *Graph, node_id: NodeId, x: f32, which: Side, y: f32, keep: ?NodeId) void {
         var i: usize = 0;
         while (i < self.edges.items[node_id].items.len) {
             const to = self.edges.items[node_id].items[i].to;
-            const to_y = self.positions.items[to].y;
-            const vertical = @abs(self.positions.items[to].x - from_x) <= self.config.axis_tolerance;
-            const hit = vertical and self.inColumn(to, x) and switch (which) {
-                .below => to_y < y,
-                .off => to_y != y,
-            };
-            if (hit) {
+            if (to != keep and self.isColumnEdge(node_id, to, x, which, y)) {
                 // Swap-removes from both lists: look at index `i` again.
                 self.removeEdgeBetween(node_id, to);
             } else {
                 i += 1;
             }
         }
+    }
+
+    /// The nearest active node under `node_id` in its own column, within
+    /// `max_vertical_distance`: the node a stair there reaches down to.
+    /// Picked as `autoConnectVertical` picks a new node's neighbour below:
+    /// of two at one distance, the stair.
+    fn nearestBelow(self: *const Graph, node_id: NodeId) ?struct { id: NodeId, dist: f32 } {
+        const position = self.positions.items[node_id];
+        var best: ?NodeId = null;
+        var best_dist: f32 = self.config.max_vertical_distance + 1.0;
+        for (self.positions.items, 0..) |other_pos, i| {
+            const other_id: NodeId = @intCast(i);
+            if (other_id == node_id or other_pos.y >= position.y or !self.inColumn(other_id, position.x)) continue;
+            const dist = distanceBetween(position, other_pos);
+            if (dist > self.config.max_vertical_distance) continue;
+            if (dist < best_dist or (dist == best_dist and self.is_stair.items[i])) {
+                best = other_id;
+                best_dist = dist;
+            }
+        }
+        return if (best) |b| .{ .id = b, .dist = best_dist } else null;
+    }
+
+    fn hasEdge(self: *const Graph, a: NodeId, b: NodeId) bool {
+        for (self.edges.items[a].items) |edge| {
+            if (edge.to == b) return true;
+        }
+        return false;
     }
 
     /// Horizontal links (same Y, different X): the nearest node to the
