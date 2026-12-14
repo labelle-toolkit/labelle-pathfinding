@@ -346,6 +346,52 @@ test "a stair a pixel to the side does not take a plain node's vertical link" {
     }
 }
 
+test "two stairs a pixel to either side of a plain node both link down to it, in every order" {
+    // The column tolerance is not transitive: both stairs are in the
+    // plain node's column (and the floor's), not in each other's (#71).
+    const Node = struct { x: f32, y: f32, stair: bool };
+    const nodes = [4]Node{
+        .{ .x = 0, .y = 0, .stair = false }, // floor
+        .{ .x = -1, .y = 100, .stair = true }, // L
+        .{ .x = 1, .y = 110, .stair = true }, // R
+        .{ .x = 0, .y = 50, .stair = false }, // P, between
+    };
+    for (comptime permutations(4)) |order| {
+        var g = Graph.init(std.testing.allocator, test_config);
+        defer g.deinit();
+        var id: [4]u32 = undefined;
+        for (order) |which| id[which] = try g.addNode(.{ .x = nodes[which].x, .y = nodes[which].y }, nodes[which].stair);
+        const floor = id[0];
+        const l = id[1];
+        const r = id[2];
+        const p = id[3];
+
+        try std.testing.expect(linked(&g, l, p));
+        try std.testing.expect(linked(&g, r, p));
+        // Not through P to the floor.
+        try std.testing.expect(!linked(&g, l, floor));
+        try std.testing.expect(!linked(&g, r, floor));
+        try std.testing.expect(!linked(&g, p, floor));
+        try std.testing.expect(!linked(&g, l, r));
+    }
+}
+
+test "two stairs on one spot both keep a link down when a node lands under them" {
+    var g = Graph.init(std.testing.allocator, test_config);
+    defer g.deinit();
+    const floor = try g.addNode(.{ .x = 126, .y = 0 }, false);
+    const s1 = try g.addNode(.{ .x = 126, .y = 186 }, true);
+    const s2 = try g.addNode(.{ .x = 126, .y = 186 }, true);
+    try std.testing.expect(linked(&g, s1, floor));
+    try std.testing.expect(linked(&g, s2, floor));
+
+    const between = try g.addNode(.{ .x = 126, .y = 93 }, false);
+    try std.testing.expect(linked(&g, s1, between));
+    try std.testing.expect(linked(&g, s2, between));
+    try std.testing.expect(!linked(&g, s1, floor));
+    try std.testing.expect(!linked(&g, s2, floor));
+}
+
 test "a node between the ends of an authored diagonal link leaves it" {
     var g = Graph.init(std.testing.allocator, test_config);
     defer g.deinit();
@@ -648,4 +694,25 @@ test "nearestNodeWithin picks the closest live node inside the tolerance" {
     try std.testing.expectEqual(@as(?u32, null), g.nearestNodeWithin(.{ .x = 120, .y = 0 }, 4));
     g.removeNode(b);
     try std.testing.expectEqual(@as(?u32, a), g.nearestNodeWithin(.{ .x = 102, .y = 1 }, 4));
+}
+
+test "stairs out of each other's reach, added top down, stay unlinked" {
+    var g = Graph.init(std.testing.allocator, test_config);
+    defer g.deinit();
+    var id: [5]u32 = undefined;
+    for (&id, 0..) |*n, i| n.* = try g.addNode(.{ .x = 0, .y = @as(f32, @floatFromInt(5 - i)) * 250 }, true);
+    for (id) |a| for (id) |b| try std.testing.expect(!linked(&g, a, b));
+}
+
+test "a node out of a stair's reach, under its link, leaves that link" {
+    // N is in S's column and above F, but a pixel to the side: just over
+    // `max_vertical_distance` from S, where F is just at it.
+    var g = Graph.init(std.testing.allocator, test_config);
+    defer g.deinit();
+    const f = try g.addNode(.{ .x = 0, .y = 0 }, false);
+    const s = try g.addNode(.{ .x = 0, .y = 200 }, true);
+    try std.testing.expect(linked(&g, s, f));
+    const n = try g.addNode(.{ .x = 1, .y = 0.001 }, false);
+    try std.testing.expect(linked(&g, s, f));
+    try std.testing.expect(!linked(&g, s, n));
 }
