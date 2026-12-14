@@ -30,14 +30,14 @@ depend on it):
 
 ```zig
 .plugins = .{
-    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "5.1.0" },
+    .{ .name = "pathfinder", .repo = "github.com/labelle-toolkit/labelle-pathfinding", .version = "5.1.1" },
 },
 ```
 
 **Standalone** (algorithm core / pure engine):
 
 ```bash
-zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v5.1.0.tar.gz
+zig fetch --save https://github.com/labelle-toolkit/labelle-pathfinding/archive/refs/tags/v5.1.1.tar.gz
 ```
 
 ## Usage — Navigation Controller (labelle-engine games)
