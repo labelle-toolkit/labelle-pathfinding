@@ -68,7 +68,7 @@ the regions and the paths.
 
 `graph`, `direct` and `grid` are navigation modes. A* and Floyd-Warshall
 are search algorithms. Neither term refers to a runtime provider (such as
-bgfx or raylib) or a graphics API (such as Vulkan or OpenGL).
+bgfx or wgpu) or a graphics API (such as Vulkan or OpenGL).
 
 All navigation modes live in `labelle-pathfinding`, on the same main branch,
 and share the walker, orders, persistence and events. Grid navigation does
